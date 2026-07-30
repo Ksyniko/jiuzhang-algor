@@ -1,0 +1,28 @@
+# ===== 九章 · ALGOR 开源忽略规则 =====
+# 目的：开源时绝不泄露凭证、缓存、本地数据
+
+# 敏感凭证（真实社媒登录信息，绝不公开！）
+social_auth.json
+
+# Python 字节码 / 缓存
+__pycache__/
+*.py[cod]
+*.pyc
+
+# 运行时缓存 / 日志
+_universe_cache.json
+market_report.json
+pw_install.log
+nul
+
+# 项目内部数据（含本地记忆，不公开）
+.workbuddy/
+
+# 临时目录
+.skillhub_tmp/
+
+# 部署临时产物（仅用于本机网页部署，非源码）
+brand/
+
+# 第三方本地依赖（用 pip install -r requirements.txt 即可，无需入库）
+vendor/

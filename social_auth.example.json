@@ -1,0 +1,13 @@
+{
+  "note": "这是示例文件。复制本文件为 social_auth.json 并填入你自己的社媒凭证。social_auth.json 已被 .gitignore 排除，绝不会上传到 GitHub。",
+  "note_en": "This is an example. Copy this file to social_auth.json and fill in YOUR OWN credentials. social_auth.json is git-ignored and never uploaded.",
+  "weibo": {
+    "cookie": "YOUR_WEIBO_COOKIE_HERE"
+  },
+  "xhs": {
+    "cookie": "YOUR_XIAOHONGSHU_COOKIE_HERE"
+  },
+  "douyin": {
+    "cookie": "YOUR_DOUYIN_COOKIE_HERE"
+  }
+}

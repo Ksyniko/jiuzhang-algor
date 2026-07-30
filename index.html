@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>九章 · 多智能体量化投研平台</title>
+<link rel="icon" type="image/jpeg" href="/logo.jpg"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体非阻塞加载: 避免 Google Fonts 在国内网络下阻塞首屏渲染(首屏不等待, 字体到达后自动替换) -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap"></noscript>
+<link rel="preconnect" href="/"/>
+<link rel="dns-prefetch" href="/"/>
+<link rel="preload" href="/style.css?v=20260730b" as="style"/>
+<link rel="preload" href="/app.js?v=20260730b" as="script"/>
+<link rel="stylesheet" href="/vendor/leaflet.css"/>
+<link rel="stylesheet" href="/vendor/MarkerCluster.css"/>
+<link rel="stylesheet" href="/vendor/MarkerCluster.Default.css"/>
+<link rel="stylesheet" href="/style.css?v=20260730b"/>
+</head>
+<body class="theme-terminal">
+<div id="bgLayer"></div>
+<div id="filewarn">⚠️ 检测到以 file:// 方式打开，数据无法连接到后端。请在本机运行 <b>python server.py</b> 后访问 <b>http://127.0.0.1:8000</b></div>
+
+<!-- 顶栏：品牌 + 全局搜索 + 实时状态（横跨顶部） -->
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">九</span>九章<span class="sub">多智能体量化投研平台 · 实时市场 · 世界地图 · 另类人群指数</span></div>
+  <div class="search">
+    <div class="search-wrap">
+      <input id="code" placeholder="股票代码 / 名称 / 拼音 / 板块 / 指数，如 茅台 / mt / 半导体 / 上证" autocomplete="off" spellcheck="false"/>
+      <button id="go">搜索</button>
+      <div id="sug" class="sug"></div>
+    </div>
+  </div>
+  <div id="live" class="live"><span class="dot"></span><span id="liveTxt">演示数据</span></div>
+</header>
+
+<!-- 左侧导航栏（竖排，专业终端式） -->
+<nav id="nav">
+  <a href="#/" data-r="home" class="active"><span class="nav-ic">◉</span><span class="nav-tx">主页</span></a>
+  <a href="#/ms" data-r="ms"><span class="nav-ic">◈</span><span class="nav-tx">市场情绪</span></a>
+  <a href="#/watch" data-r="watch"><span class="nav-ic">★</span><span class="nav-tx">自选</span></a>
+  <a href="#/quant" data-r="quant"><span class="nav-ic">⊞</span><span class="nav-tx">量化筛选</span></a>
+  <a href="#/brief" data-r="brief"><span class="nav-ic">▤</span><span class="nav-tx">宏观简报</span></a>
+  <a href="#/nl" data-r="nl"><span class="nav-ic">✦</span><span class="nav-tx">智能问财</span></a>
+  <a href="#/settings" data-r="settings"><span class="nav-ic">⚙</span><span class="nav-tx">设置</span></a>
+  <a href="#/about" data-r="about"><span class="nav-ic">ⓘ</span><span class="nav-tx">关于/数据源</span></a>
+</nav>
+
+<!-- 内容区：市场状态条 + 主视图 + 页脚 -->
+<div class="content">
+  <div id="marketbar" class="marketbar"><span class="mb-dot muted"></span><span class="muted">市场状态加载中…</span></div>
+  <main id="view"></main>
+  <footer class="foot">九章 · 多智能体量化投研平台 — 数据来源：腾讯财经 / 同花顺 / 新浪 / 东方财富(限流兜底) · 深度数据来自 a-stock-data · 自然语言查询来自 NeoData 金融搜索 + 平安证券资讯 · 另类指数由 market-sentiment 引擎合成 · 仅供研究，非投资建议</footer>
+</div>
+
+<!-- 桌宠: 停靠页面右侧, 可拖拽, 靠近右边缘自动吸附 -->
+<div id="mascot" class="mascot" title="我是鱼小助，点我聊天 / 拖拽我">
+  <div class="mascot-qq">联系QQ：1141241911</div>
+  <img src="/mascot.png?v=2" alt="鱼小助" draggable="false"/>
+  <div class="mascot-bubble" id="mascotBubble">
+    <div class="mb-head"><b>鱼小助</b><span class="mb-close">×</span></div>
+    <div class="mb-body" id="mbBody">
+      <div class="mb-msg bot">嗨～我是鱼小助，可以帮你查股票、问财、翻译搜索哦！<br>试试问：<a class="quick" data-q="贵州茅台最新股价">贵州茅台最新股价</a> · <a class="quick" data-q="今天大盘怎么样">今天大盘</a> · <a class="quick" data-q="半导体板块">半导体板块</a></div>
+    </div>
+    <div class="mb-foot">
+      <input id="mbInput" placeholder="输入问题，回车发送" autocomplete="off"/>
+      <button id="mbSend">发送</button>
+    </div>
+  </div>
+</div>
+
+<script src="/vendor/leaflet.js"></script>
+<script src="/vendor/leaflet.markercluster.js"></script>
+<script src="/app.js?v=20260730b"></script>
+</body>
+</html>
