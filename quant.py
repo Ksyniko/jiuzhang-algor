@@ -12,7 +12,7 @@
 - 技术指标全部用 pandas/numpy 在本地计算，不依赖任何付费源。
 - 规避 PartitionAlloc：akshare 已在 server 主线程 import 阶段预热 V8，本模块复用同一模块实例。
 """
-import json, math, time, threading, traceback
+import json, math, time, threading, traceback, os, datetime
 from concurrent.futures import ThreadPoolExecutor
 
 try:
@@ -290,26 +290,163 @@ def fetch_main_inflow(symbol):
 # =====================================================================
 # 单只股票 K 线 + 指标
 # =====================================================================
-def fetch_hist(symbol, start="20210101", end=None, adjust="qfq"):
-    """symbol 形如 '600519' 或 'sh600519'。返回带技术指标的 DataFrame。"""
-    ak = _ak()
-    if ak is None:
-        raise RuntimeError("akshare 不可用")
-    sym = symbol.replace("sh", "").replace("sz", "").replace("hk", "")
-    if not sym.isdigit() and not sym.startswith(("6", "0", "3", "8", "4")):
-        sym = sym
-    ed = end or time.strftime("%Y%m%d")
-    raw = ak.stock_zh_a_hist(symbol=sym, period="daily", start_date=start,
-                             end_date=ed, adjust=adjust)
-    if raw is None or len(raw) == 0:
+# =====================================================================
+# 历史 K 线三级兜底：akshare → 腾讯日线 → 本地落盘缓存
+# 目的：部署环境拉不到东财/akshare 接口时，回测仍可用（避免"无可用历史数据"）。
+# =====================================================================
+_KLINE_CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "kline_cache.json")
+_KLINE_CACHE_MEM = None
+_KLINE_CACHE_MTIME = 0
+
+def _tx_symbol_prefix(sym):
+    """把裸代码补成腾讯需要的 sh/sz/bj 前缀。"""
+    s = str(sym).lower()
+    for p in ("sh", "sz", "bj"):
+        if s.startswith(p):
+            return s
+    if s and s[0] in "69":      # 上交所(60/68/69) + 科创板
+        return "sh" + s
+    if s and s[0] in "03":      # 深市主板/创业板
+        return "sz" + s
+    if s and s[0] in "48":      # 北交所
+        return "bj" + s
+    return "sh" + s
+
+def _tx_hist_page(sym_l, start, end, count=320):
+    """腾讯 fqkline 单页（升序返回）。失败返回 None。"""
+    import urllib.request
+    url = ("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=%s,day,%s,%s,%d,qfq"
+           % (sym_l, start, end, count))
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        text = resp.read().decode("utf-8", "ignore").strip()
+    if text[:1] != "{":
+        i = text.find("{")
+        if i > 0:
+            text = text[i:]
+    j = json.loads(text)
+    arr = (j.get("data") or {}).get(sym_l, {}).get("qfqday")
+    if not arr:
+        arr = (j.get("data") or {}).get(sym_l, {}).get("day")
+    if not arr:
         return None
-    raw = raw.rename(columns={
-        "日期": "date", "开盘": "open", "最高": "high", "最低": "low",
-        "收盘": "close", "成交量": "volume"})
+    out = []
+    for row in arr:
+        out.append({"t": str(row[0])[:10], "o": float(row[1]), "c": float(row[2]),
+                    "h": float(row[3]), "l": float(row[4]), "v": int(float(row[5]))})
+    return out
+
+def _fetch_hist_tx(symbol, start, end):
+    """腾讯日线兜底（分页拉满回测区间）。返回带指标 DataFrame 或 None。"""
+    if pd is None:
+        return None
+    sym_l = _tx_symbol_prefix(symbol)
+    rows = []
+    end_cur = end[:4] + "-" + end[4:6] + "-" + end[6:8]
+    start_d = start[:4] + "-" + start[4:6] + "-" + start[6:8]
+    for _ in range(8):                      # 最多翻 8 页（> 5 年）
+        arr = _tx_hist_page(sym_l, start_d, end_cur, 320)
+        if not arr:
+            break
+        rows = arr + rows                   # 新页是更早的数据，前插
+        first = arr[0]["t"]
+        if first <= start_d:
+            break
+        d = datetime.datetime.strptime(first, "%Y-%m-%d") - datetime.timedelta(days=1)
+        end_cur = d.strftime("%Y-%m-%d")
+    if not rows:
+        return None
+    df = pd.DataFrame(rows)
+    df = df.rename(columns={"t": "date", "o": "open", "h": "high",
+                            "l": "low", "c": "close", "v": "volume"})
+    df = df[df["date"] >= start_d].copy()
     for col in ("open", "high", "low", "close", "volume"):
-        raw[col] = pd.to_numeric(raw[col], errors="coerce")
-    raw = raw.reset_index(drop=True)
-    return compute_indicators(raw)
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = df.reset_index(drop=True)
+    if len(df) < 2:
+        return None
+    return compute_indicators(df)
+
+def _fetch_hist_cache(symbol, start, end):
+    """读 server 落盘的 data/kline_cache.json（data_manager 导入的亦是此文件）。"""
+    global _KLINE_CACHE_MEM, _KLINE_CACHE_MTIME
+    if not os.path.exists(_KLINE_CACHE_FILE):
+        return None
+    try:
+        mt = os.path.getmtime(_KLINE_CACHE_FILE)
+        if _KLINE_CACHE_MEM is None or mt != _KLINE_CACHE_MTIME:
+            with open(_KLINE_CACHE_FILE, "r", encoding="utf-8") as f:
+                _KLINE_CACHE_MEM = json.load(f)
+            _KLINE_CACHE_MTIME = mt
+        cache = _KLINE_CACHE_MEM
+    except Exception:
+        return None
+    if pd is None:
+        return None
+    code = str(symbol).replace("sh", "").replace("sz", "").replace("bj", "").replace("hk", "")
+    key = None
+    for k in cache:
+        kc = k.split("|")
+        if len(kc) == 2 and kc[1] == "日K":
+            kcode = kc[0].replace("sh", "").replace("sz", "").replace("bj", "").replace("hk", "")
+            if kcode == code:
+                key = k
+                break
+    if not key:
+        return None
+    entry = cache[key]
+    bars = entry[0] if isinstance(entry, (list, tuple)) and len(entry) >= 1 else None
+    src = entry[2] if isinstance(entry, (list, tuple)) and len(entry) >= 3 else ""
+    if src == "demo" or not bars:
+        return None
+    start_d = start[:4] + "-" + start[4:6] + "-" + start[6:8]
+    rows = []
+    for b in bars:
+        t = str(b.get("t", ""))[:10]
+        if t < start_d:
+            continue
+        rows.append({"date": t, "open": float(b["o"]), "high": float(b["h"]),
+                     "low": float(b["l"]), "close": float(b["c"]),
+                     "volume": float(b.get("v", 0))})
+    if len(rows) < 2:
+        return None
+    df = pd.DataFrame(rows)
+    for col in ("open", "high", "low", "close", "volume"):
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = df.reset_index(drop=True)
+    return compute_indicators(df)
+
+def fetch_hist(symbol, start="20210101", end=None, adjust="qfq"):
+    """symbol 形如 '600519' 或 'sh600519'。返回带技术指标的 DataFrame。
+    三级兜底：akshare → 腾讯日线 → 本地落盘缓存，任一成功即可回测。"""
+    sym = symbol.replace("sh", "").replace("sz", "").replace("hk", "").replace("bj", "")
+    ed = end or time.strftime("%Y%m%d")
+    # 1) akshare（东财）
+    ak = _ak()
+    if ak is not None:
+        try:
+            raw = ak.stock_zh_a_hist(symbol=sym, period="daily", start_date=start,
+                                     end_date=ed, adjust=adjust)
+            if raw is not None and len(raw):
+                raw = raw.rename(columns={
+                    "日期": "date", "开盘": "open", "最高": "high", "最低": "low",
+                    "收盘": "close", "成交量": "volume"})
+                for col in ("open", "high", "low", "close", "volume"):
+                    raw[col] = pd.to_numeric(raw[col], errors="coerce")
+                raw = raw.reset_index(drop=True)
+                return compute_indicators(raw)
+        except Exception:
+            pass
+    # 2) 腾讯日线
+    df = _fetch_hist_tx(symbol, start, ed)
+    if df is not None and len(df) > 0:
+        return df
+    # 3) 本地落盘缓存（data_manager 导入的数据）
+    df = _fetch_hist_cache(symbol, start, ed)
+    if df is not None and len(df) > 0:
+        return df
+    return None
 
 # 深度财务（按需，单只）
 _FIN_CACHE = {}
@@ -604,7 +741,7 @@ def run_backtest(strategy):
         if h is not None and len(h) > 60:
             hist_map[s] = h
     if not hist_map:
-        return {"ok": False, "note": "无可用历史数据（网络/代码错误）", "strategy": name}
+        return {"ok": False, "note": "无可用历史数据：akshare、腾讯接口均不可达，且本地无缓存。请检查网络，或先用 data_manager 导入数据后重启。", "strategy": name}
 
     # 预取每只票的静态基本面（全市场快照 + 深度财务），用于回测中的基本面条件
     _spot_map = {}
