@@ -1841,13 +1841,45 @@ async function viewAbout(){const v=document.getElementById("view");const s=await
 /* ---------- 设置: Cookie 管理 ---------- */
 async function viewSettings(){
   const v=document.getElementById("view");
-  v.innerHTML=bgSettingsHtml()+`<div class="card"><h3>🍪 Cookie 管理 <span class="sub">社媒(雪球/小红书/抖音)登录态 · 自动拉取与手动保存</span></h3>
+  v.innerHTML=bgSettingsHtml()+`<div class="card"><h3>💾 本地配置备份(自选股 + 背景) <span class="sub">存在浏览器 localStorage, 换机/换浏览器即空 → 用此备份恢复</span></h3>
+    <div class="note">自选股(fav) 与背景(bgConf) 只存在你当前浏览器本地, 部署到新机器或换浏览器会丢失。点「导出」存成 JSON 备份, 到新环境点「导入」即可恢复(与后端 data_manager.py 互补, 它管的是 K线/指数等后端落盘数据)。</div>
+    <div class="cookie-actions">
+      <button class="btn primary" id="expPresets">⬇ 导出本地配置</button>
+      <button class="btn" id="impPresets">⬆ 导入本地配置</button>
+      <input type="file" id="impPresetsFile" accept="application/json,.json" style="display:none">
+      <span id="presetsMsg" class="muted"></span>
+    </div>
+  </div>`+`<div class="card"><h3>🍪 Cookie 管理 <span class="sub">社媒(雪球/小红书/抖音)登录态 · 自动拉取与手动保存</span></h3>
     <div class="note">在 Chrome/Edge 登录对应平台后, 点「从浏览器读取」即可自动抓取已登录 cookie(本机解密, 不上传任何服务器);
     保存后刷新/重启都不会失效, 直到该网站 cookie 自然过期(届时再来点一下即可)。也可手动粘贴。</div>
     <div id="cookieList"></div>
     <div class="note" style="margin-top:8px">浏览器自动读取状态: <span id="bcState" class="muted">检测中…</span></div>
   </div>`;
   bindBgSettings();
+  // 本地配置(自选股+背景) 导出/导入 接线
+  const expBtn=document.getElementById("expPresets");
+  if(expBtn) expBtn.onclick=()=>exportLocalPresets();
+  const impBtn=document.getElementById("impPresets");
+  const impFile=document.getElementById("impPresetsFile");
+  if(impBtn&&impFile){
+    impBtn.onclick=()=>impFile.click();
+    impFile.onchange=()=>{
+      const f=impFile.files&&impFile.files[0];
+      if(!f)return;
+      const msg=document.getElementById("presetsMsg");
+      importLocalPresetsFromFile(f,(ok,data)=>{
+        if(ok){
+          const favN=(data&&data.fav&&data.fav.length)||0;
+          const bgOk=!!(data&&data.bgConf&&data.bgConf.type);
+          msg.textContent=`✅ 已恢复 自选股 ${favN} 条`+(bgOk?" + 背景配置":"");
+          if(typeof viewWatch==="function") viewWatch();
+        }else{
+          msg.textContent="❌ 解析失败, 请确认是用「导出本地配置」生成的 JSON";
+        }
+        impFile.value="";
+      });
+    };
+  }
   const st = await api("/api/cookie_status");
   const bcState = document.getElementById("bcState");
   if(bcState) bcState.textContent = (st && st.browserCookie) ? "✅ 已就绪(可从 Chrome/Edge 自动读取)" : "⚠ 浏览器 cookie 库未安装(后台安装中, 稍后重试; 或手动粘贴)";
@@ -1916,6 +1948,42 @@ function applyBg(){
     document.body.classList.remove("custom-bg");
   }
 }
+/* ---------- 本地配置(自选股+背景) 导出/导入 ---------- */
+// 注意: 自选股(fav) 与背景(bgConf) 仅存于当前浏览器 localStorage, 换机/换浏览器即空。
+// 提供一键导出/导入, 解决"部署到新环境后预设数据丢失"的问题(与后端 data_manager.py 互补)。
+function exportLocalPresets(){
+  const data = {
+    meta: { tool:"jiuzhang-algor", type:"local-presets", exported_at: new Date().toISOString() },
+    fav: getFav(),
+    bgConf: bgConf()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+  a.href = url; a.download = `jiuzhang_presets_${ts}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function importLocalPresetsFromFile(file, onDone){
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      if(Array.isArray(data.fav)){
+        localStorage.setItem("fav", JSON.stringify(data.fav));
+        if(typeof refreshFav==="function") refreshFav();
+      }
+      if(data.bgConf && typeof data.bgConf==="object"){
+        localStorage.setItem("bgConf", JSON.stringify(data.bgConf));
+        applyBg();
+      }
+      onDone && onDone(true, data);
+    }catch(e){ onDone && onDone(false, null, e); }
+  };
+  reader.readAsText(file);
+}
+
 function bgSettingsHtml(){
   const c=bgConf();
   return `<div class="card"><h3>🎨 自定义背景 <span class="sub">全站生效 · 所有页面/板块自动适配透明度与比例</span></h3>

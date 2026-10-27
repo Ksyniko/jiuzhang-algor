@@ -1747,6 +1747,66 @@ def demo_kline(code, period, market):
     return list(reversed(out))
 
 _KLINE_CACHE = {}   # (sym, period) -> (bars, expire_ts, source)
+
+# ── K线缓存落盘（部署迁移 / 重启后保留真实历史数据）─────────────────
+# 问题: 之前 _KLINE_CACHE 纯内存, 重新部署或换机后内存清空, 且用户环境若拉不到
+# 腾讯/东财接口会回退 demo 假数据, 视觉上就像"历史数据丢了 / 变成假的"。
+# 修复: 取到真实 live-tencent 数据时双写磁盘; 启动时从 data/kline_cache.json
+# 恢复; demo 假数据不落盘。向后兼容: 无缓存文件时行为与之前完全一致。
+_KLINE_CACHE_DIR = os.path.join(HERE, "data")
+_KLINE_CACHE_FILE = os.path.join(_KLINE_CACHE_DIR, "kline_cache.json")
+_KLINE_CACHE_LOCK = threading.Lock()
+
+def _kline_disk_key(sym, period):
+    return f"{sym}|{period}"
+
+def _load_kline_cache():
+    """启动时从磁盘恢复真实 K线缓存（仅恢复 source == live-tencent 且未过期的条目）。"""
+    if not os.path.exists(_KLINE_CACHE_FILE):
+        return
+    try:
+        with open(_KLINE_CACHE_FILE, "r", encoding="utf-8") as _f:
+            _data = json.load(_f)
+        now = time.time()
+        with _KLINE_CACHE_LOCK:
+            for _k, _v in _data.items():
+                # _v: [bars, expire_ts, source]
+                if _v and len(_v) == 3 and _v[2] == "live-tencent" and _v[1] > now:
+                    _KLINE_CACHE[tuple(_k.split("|", 1))] = (_v[0], _v[1], _v[2])
+    except Exception:
+        pass
+
+def _save_kline_cache_entry(sym, period, bars, expire_ts):
+    """把一条真实 K线缓存增量写入磁盘（原子写, 不阻塞主流程; demo 不调用）。"""
+    # 守卫: 过期条目不落盘（真实流程 expire_ts 恒为未来值, 此处仅防边界）
+    if expire_ts <= time.time():
+        return
+    try:
+        os.makedirs(_KLINE_CACHE_DIR, exist_ok=True)
+        _k = _kline_disk_key(sym, period)
+        with _KLINE_CACHE_LOCK:
+            _data = {}
+            if os.path.exists(_KLINE_CACHE_FILE):
+                try:
+                    with open(_KLINE_CACHE_FILE, "r", encoding="utf-8") as _f:
+                        _data = json.load(_f)
+                except Exception:
+                    _data = {}
+            now = time.time()
+            # 清理过期条目, 控制文件体积
+            _data = {k: v for k, v in _data.items()
+                     if v and len(v) == 3 and v[1] > now}
+            _data[_k] = [bars, expire_ts, "live-tencent"]
+            _tmp = _KLINE_CACHE_FILE + ".tmp"
+            with open(_tmp, "w", encoding="utf-8") as _f:
+                json.dump(_data, _f, ensure_ascii=False)
+            os.replace(_tmp, _KLINE_CACHE_FILE)
+    except Exception:
+        pass
+
+# 模块导入即恢复一次（早于 do_GET 服务请求; 无文件则无副作用）
+_load_kline_cache()
+
 def get_kline(code, period, market):
     # 先确认证券存在, 避免不存在股票凭空生成 K线
     if not _valid_stock(code, market):
@@ -1772,6 +1832,9 @@ def get_kline(code, period, market):
     # 分时在盘中需要更频繁刷新(10s), 日/周/月/年K 60s 足够
     ttl = _live_ttl(60, 10) if period == "分时" else 60
     _KLINE_CACHE[ck] = (bars, now + ttl, src)
+    # 落盘: 仅真实数据持久化, demo 假数据不写（避免部署后看到假历史）
+    if src == "live-tencent":
+        _save_kline_cache_entry(sym, period, bars, now + ttl)
     return {"source": src, "bars": bars}
 
 def demo_orderbook(code, market):

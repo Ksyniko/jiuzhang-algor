@@ -15,6 +15,15 @@ market_report.json
 pw_install.log
 nul
 
+# 落盘的 K线缓存（重启/换机后保留真实历史数据, 但属本地数据不入库）
+data/
+
+# 数据迁移打包产物（data_manager.py 导出 / 前端导出的本地配置, 含个人数据, 不入库）
+jiuzhang_data*.json
+jiuzhang_presets*.json
+*.bak
+*.bak.1
+
 # 项目内部数据（含本地记忆，不公开）
 .workbuddy/
 
