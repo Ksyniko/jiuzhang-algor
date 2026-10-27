@@ -173,10 +173,27 @@ def main():
         out = sys.argv[2] if len(sys.argv) > 2 else None
         do_export(out)
     else:
-        if len(sys.argv) < 3:
-            print("[错误] import 需要指定打包文件路径")
-            sys.exit(1)
-        ok = do_import(sys.argv[2])
+        target = None
+        if len(sys.argv) > 2:
+            target = sys.argv[2]
+        else:
+            # 小白友好: 不传文件名时, 自动找当前目录里最新的 jiuzhang_data_*.json
+            import glob
+            cands = sorted(
+                glob.glob(os.path.join(HERE, "jiuzhang_data_*.json")),
+                key=os.path.getmtime, reverse=True,
+            )
+            cands = [c for c in cands
+                     if not c.endswith(".bak") and not c.endswith(".bak.1")]
+            if cands:
+                target = cands[0]
+                print(f"[自动] 找到数据文件: {os.path.basename(target)}")
+            else:
+                print("[错误] 未指定文件, 且当前目录找不到 jiuzhang_data_*.json")
+                print("        请把作者发你的数据文件放到本目录, 或运行:")
+                print("        python data_manager.py import <文件路径>")
+                sys.exit(1)
+        ok = do_import(target)
         sys.exit(0 if ok else 1)
 
 
