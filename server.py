@@ -3687,6 +3687,14 @@ class H(BaseHTTPRequestHandler):
             # 其它异常吞掉, 避免单请求异常导致整个服务线程崩溃/刷屏
             pass
     def _file(self, path, ctype):
+        # 离线包默认不带 vendor/Leaflet(.gitignore 忽略 vendor/): 缺文件返回空 200,
+        # 前端 typeof L === "undefined" 自动走 SVG 世界地图回退, 避免每次首屏 5 条 404 控制台报错。
+        if not os.path.exists(path) and os.path.normpath(path).startswith(os.path.normpath(os.path.join(HERE, "vendor")) + os.sep):
+            try:
+                self.send_response(200); self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", "0"); self.send_header("Cache-Control", "no-cache"); self.end_headers()
+            except Exception: pass
+            return
         try:
             st = os.stat(path)
             etag = '"%x-%x"' % (int(st.st_mtime), st.st_size)

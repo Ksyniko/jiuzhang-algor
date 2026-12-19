@@ -220,11 +220,25 @@ async function refreshStockLive(){
 function updateStockHeader(qq){
   const px=document.getElementById("px"); if(px){ px.textContent=fmt(qq.price); px.style.color=colOf(qq.change); }
   const chg=document.getElementById("chg"); if(chg){ chg.textContent=`${sign(qq.change)} (${sign(qq.changePct)}%)`; chg.style.color=colOf(qq.change); }
-  const qr=document.getElementById("qrow"); if(qr) qr.innerHTML=[["今开",fmt(qq.open)],["昨收",fmt(qq.prevClose)],["最高",fmt(qq.high)],["最低",fmt(qq.low)],
-    ["成交量",(qq.volume/1e4).toFixed(0)+"万"],["成交额",(qq.amount/1e8).toFixed(2)+"亿"],["换手",(qq.turnover||0)+"%"],
-    ["PE",fmt(qq.pe)],["PB",fmt(qq.pb)],["总市值",(qq.marketCap/1e8).toFixed(0)+"亿"]].map(([k,val])=>`<span class="k">${k}</span> <b>${val}</b>`).join(" · ");
+  const qr=document.getElementById("qrow"); if(qr) qr.innerHTML=stockStatsHtml(qq);
   if(qq.name){ S.name=qq.name; const nm=document.getElementById("nm"); if(nm) nm.textContent=qq.name; }
 }
+/* 个股头部摘要: 英文用简写标签 + M/B 紧凑单位, 中文保持原样 */
+function _fmtBig(v){
+  const en=window.jzLang&&window.jzLang()==="en";
+  if(v==null||isNaN(v)) return "—";
+  if(en) return v>=1e9?(v/1e9).toFixed(2)+"B":v>=1e6?(v/1e6).toFixed(2)+"M":v>=1e3?(v/1e3).toFixed(1)+"K":String(Math.round(v));
+  return v>=1e8?(v/1e8).toFixed(0)+"亿":v>=1e4?(v/1e4).toFixed(0)+"万":String(Math.round(v));
+}
+function stockStatsHtml(qq){
+  const en=window.jzLang&&window.jzLang()==="en";
+  const L=en?{o:"Open",pc:"Prev",hi:"High",lo:"Low",vol:"Vol",amt:"Amt",turn:"Turn",pe:"PE",pb:"PB",mc:"Mkt Cap"}
+           :{o:"今开",pc:"昨收",hi:"最高",lo:"最低",vol:"成交量",amt:"成交额",turn:"换手",pe:"PE",pb:"PB",mc:"总市值"};
+  return [[L.o,fmt(qq.open)],[L.pc,fmt(qq.prevClose)],[L.hi,fmt(qq.high)],[L.lo,fmt(qq.low)],
+    [L.vol,_fmtBig(qq.volume)],[L.amt,_fmtBig(qq.amount)],[L.turn,(qq.turnover||0)+"%"],[L.pe,fmt(qq.pe)],[L.pb,fmt(qq.pb)],[L.mc,_fmtBig(qq.marketCap)]]
+    .map(([k,val])=>`<span class="kv"><span class="k">${k}</span> <b>${val}</b></span>`).join("");
+}
+
 
 /* ---------- 技术指标 ---------- */
 function MA(a,n){const o=[];for(let i=0;i<a.length;i++){if(i<n-1){o.push(null);continue;}let s=0;for(let j=i-n+1;j<=i;j++)s+=a[j];o.push(s/n);}return o;}
@@ -307,7 +321,7 @@ function drawChart(cv,series,opt={}){
     const c=isTime?(i===0?UP:(d.c>=series[i-1].c?UP:DOWN)):(d.c>=d.o?UP:DOWN);
     const vh=volH*d.v/volMax;ctx.fillStyle=c;ctx.globalAlpha=.5;ctx.fillRect(x(i)-1,vy0-vh,2,vh);
   });ctx.globalAlpha=1;
-  if(!isTime&&opt.sub&&opt.sub!=="BOLL"){const sy0=h-6,syH=subH-4;let vals,mn,mx;
+  if(!isTime&&opt.sub&&opt.sub!=="BOLL"){const sy0=h-16,syH=subH-14;let vals,mn,mx;
     if(opt.sub==="MACD"){const m=MACD(cls);vals=m.macd;mn=Math.min(...vals,...m.dif,...m.dea);mx=Math.max(...vals,...m.dif,...m.dea);}
     if(opt.sub==="KDJ"){const k=KDJ(cls);vals=k.j;mn=Math.min(...k.k,...k.d,...k.j);mx=Math.max(...k.k,...k.d,...k.j);}
     if(opt.sub==="RSI"){vals=cls.map((_,i)=>RSI(cls.slice(0,i+1)));mn=0;mx=100;}
@@ -349,7 +363,7 @@ function drawChart(cv,series,opt={}){
       ctx.font="16px sans-serif";
       ctx.fillStyle=rk.dir==="up"?UP:DOWN;
       ctx.fillText(rk.emoji||(rk.dir==="up"?"🚀":"💚"), xx, yy);
-      if(rk.text){ctx.font="bold 10px sans-serif";ctx.fillText(rk.text,xx,yy+12);}
+      if(rk.text){ctx.font="bold 10px sans-serif";const tx=Math.max(padL+20,Math.min(w-padR-24,xx));ctx.fillText(window.jzT?jzT(rk.text):rk.text,tx,yy+12);}
     });
     ctx.textAlign="left";
   }
@@ -569,9 +583,9 @@ function drawWorldLeaflet(indices){
   indices.forEach(ix=>{
     const c=ix.changePct>=0?UP:DOWN; const major=MAJOR_IDX.has(ix.id);
     const m=L.circleMarker([ix.lat,ix.lon],{radius:major?8:5,color:c,fillColor:c,fillOpacity:.85,weight:2});
-    const tip=`${ix.name} ${sign(ix.changePct)}%`;
+    const tip=window.jzMapLabel?jzMapLabel(ix.name,sign(ix.changePct)+"%"):`${ix.name} ${sign(ix.changePct)}%`;
     m.bindTooltip(tip,{permanent:false,direction:"top",className:"mk-tip",opacity:0.95,offset:[0,-6]});
-    m.bindPopup(`<b>${ix.name}</b><br>涨跌幅: <span style="color:${c}">${sign(ix.changePct)}%</span>`+(ix.holiday?"<br><i>休市·显示上一交易日</i>":""));
+    m.bindPopup(`<b>${ix.name}</b><br>${window.jzT?jzT("涨跌幅:"):"涨跌幅:"} <span style="color:${c}">${sign(ix.changePct)}%</span>`+(ix.holiday?"<br><i>"+(window.jzT?jzT("休市·显示上一交易日"):"休市·显示上一交易日")+"</i>":""));
     m.on("click",()=>{location.hash="#/index/"+ix.id;});
     m._ix=ix; m._major=major; m._perm=false;
     window._worldMarkers[ix.id]=m;
@@ -583,7 +597,7 @@ function drawWorldLeaflet(indices){
     if(!_map) return;
     const z=_map.getZoom();
     markers.forEach((m,i)=>{
-      const tip=`${m._ix.name} ${sign(m._ix.changePct)}%`;
+      const tip=window.jzMapLabel?jzMapLabel(m._ix.name,sign(m._ix.changePct)+"%"):`${m._ix.name} ${sign(m._ix.changePct)}%`;
       const showLabel=(z>=4)||m._major;
       if(showLabel){
         if(!m._perm){
@@ -611,14 +625,44 @@ const CONTINENTS=[[[-168,65],[-140,70],[-95,70],[-80,62],[-60,48],[-80,25],[-97,
   [[113,-22],[130,-12],[145,-15],[153,-28],[140,-38],[118,-35]]];
 function drawWorldSVG(svg,indices){
   const W=1000,H=500;const proj=(lon,lat)=>[(lon+180)/360*W,(90-lat)/180*H];
+  const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   let s=`<svg viewBox="0 0 ${W} ${H}" class="svgmap" preserveAspectRatio="xMidYMid meet"><rect width="${W}" height="${H}" fill="#0a0e15"/>`;
   for(let lon=-150;lon<=150;lon+=30){const[x]=proj(lon,0);s+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#13202f"/>`;}
   CONTINENTS.forEach(c=>{const pts=c.map(([lo,la])=>proj(lo,la).map(n=>n.toFixed(0)).join(",")).join(" ");
     s+=`<polygon points="${pts}" fill="#15233a" stroke="#23344c"/>`;});
-  indices.forEach(ix=>{const[x,y]=proj(ix.lon,ix.lat);const c=ix.changePct>=0?UP:DOWN;
-    s+=`<g style="cursor:pointer" onclick="location.hash='#/index/${ix.id}'"><circle cx="${x}" cy="${y}" r="6" fill="${c}"/>
-      <text x="${x+8}" y="${y+4}" fill="#c9d1d9" font-size="12">${ix.name} ${sign(ix.changePct)}%</text></g>`;});
-  s+=`</svg>`;svg.innerHTML=s;
+  // 标签避让: 主要指数优先; 每条标签先算包围盒, 与已放置的标签/圆点重叠就换方向或只留圆点(悬停 <title> 看全名)
+  const boxes=[]; let dots="", labels="";
+  const _mc=document.createElement("canvas").getContext("2d"); _mc.font="12px system-ui,sans-serif";
+  const tw=t=>Math.ceil(_mc.measureText(String(t)).width)+1;
+  const hit=b=>boxes.some(o=>!(b.x2<=o.x1||b.x1>=o.x2||b.y2<=o.y1||b.y1>=o.y2));
+  const order=indices.slice().sort((a,b)=>(MAJOR_IDX.has(b.id)?1:0)-(MAJOR_IDX.has(a.id)?1:0));
+  const pts=order.map(ix=>{const[x,y]=proj(ix.lon,ix.lat);return {ix,x,y,major:MAJOR_IDX.has(ix.id)};});
+  pts.forEach(p=>{const c=p.ix.changePct>=0?UP:DOWN;const r=p.major?6:3.5;
+    dots+=`<g style="cursor:pointer" onclick="location.hash='#/index/${p.ix.id}'"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${c}" stroke="#0a0e15" stroke-width="1"/></g>`;});
+  const majorPts=pts.filter(p=>p.major);
+  // 主要指数标签: 只与已放置标签避让(允许盖在圆点上, 文字有描边仍可读), 多方向 + 多层偏移找空位
+  majorPts.forEach(p=>{ const ix=p.ix;
+    const text=window.jzMapLabel?window.jzMapLabel(ix.name,sign(ix.changePct)+"%"):`${ix.name} ${sign(ix.changePct)}%`;
+    const w=tw(text), x=p.x, y=p.y, pad=2;
+    const dys=[0,-16,16,-32,32,-48,48,-64,64,-80,80];
+    const cands=[];
+    dys.forEach(d=>{ cands.push([x+9,y+4+d]); cands.push([x-w-9,y+4+d]); });
+    dys.forEach(d=>{ cands.push([x-w/2,y+4+d-16]); cands.push([x-w/2,y+4+d+16]); });
+    let placedOne=false;
+    for(const [tx,ty] of cands){
+      const b={x1:tx-pad,x2:tx+w+pad,y1:ty-14-pad,y2:ty+4+pad};
+      if(b.x1<2||b.x2>W-2||b.y1<2||b.y2>H-2) continue;
+      if(hit(b)) continue;
+      boxes.push(b);
+      labels+=`<g style="cursor:pointer" onclick="location.hash='#/index/${ix.id}'"><title>${esc(text)}</title><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#dbe4ef" font-size="12" font-family="system-ui,sans-serif" stroke="#0a0e15" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${esc(text)}</text></g>`;
+      placedOne=true; break;
+    }
+    if(!placedOne){
+      const tx=x+9, ty=y+4;
+      labels+=`<g style="cursor:pointer" onclick="location.hash='#/index/${ix.id}'"><title>${esc(text)}</title><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#dbe4ef" font-size="12" font-family="system-ui,sans-serif" stroke="#0a0e15" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${esc(text)}</text></g>`;
+    }
+  });
+  s+=dots+labels+`</svg>`;svg.innerHTML=s;
   window._worldMode="svg";               // SVG 回退模式: 刷新时整体重绘
 }
 // 实时更新世界地图(不重建地图, 只改颜色/提示/气泡; SVG 回退则整体重绘) —— 由 liveRefresh 调用
@@ -634,9 +678,9 @@ function updateWorldMap(indices){
     const c=ix.changePct>=0?UP:DOWN;
     m._ix=ix;
     m.setStyle({color:c,fillColor:c});
-    const tip=`${ix.name} ${sign(ix.changePct)}%`;
+    const tip=window.jzMapLabel?jzMapLabel(ix.name,sign(ix.changePct)+"%"):`${ix.name} ${sign(ix.changePct)}%`;
     try{ const tt=m.getTooltip(); if(tt) tt.setContent(tip); }catch(e){}
-    try{ m.setPopupContent(`<b>${ix.name}</b><br>涨跌幅: <span style="color:${c}">${sign(ix.changePct)}%</span>`+(ix.holiday?"<br><i>休市·显示上一交易日</i>":"")); }catch(e){}
+    try{ m.setPopupContent(`<b>${ix.name}</b><br>${window.jzT?jzT("涨跌幅:"):"涨跌幅:"} <span style="color:${c}">${sign(ix.changePct)}%</span>`+(ix.holiday?"<br><i>"+(window.jzT?jzT("休市·显示上一交易日"):"休市·显示上一交易日")+"</i>":"")); }catch(e){}
   });
 }
 
@@ -1012,7 +1056,7 @@ async function viewSector(name){
   const rows=d.stocks.map(s=>{
     const c=colOf(s.changePct);
     const leaderBadge=s.isLeader?`<span class="pill" style="background:rgba(240,160,32,.18);color:#f0a020;border-color:rgba(240,160,32,.5)">龙头</span>`:'';
-    const mc=s.marketCap?(s.marketCap/1e8).toFixed(0)+'亿':'—';
+    const mc=s.marketCap?_fmtBig(s.marketCap):'—';
     return `<tr onclick="location.hash='#/stock/${s.code}'" style="cursor:pointer">
       <td><b>${s.name}</b> ${leaderBadge}</td><td>${s.code}</td>
       <td style="color:${c}">${sign(s.changePct)}%</td>
@@ -1041,7 +1085,7 @@ async function viewStock(code){
     <span class="nm" id="nm">${code}</span><span class="pill" id="cd">${code}</span>
     <span class="pill" id="mk">${S.market}</span><span id="px" class="big"></span><span id="chg" class="big"></span>
     <button id="fav" class="chip fav-btn" type="button" title="加入/移除自选">☆ 自选</button></div>
-    <div class="row" style="border:none;flex-wrap:wrap;gap:18px" id="qrow"></div>
+    <div class="qrow" id="qrow"></div>
     <div class="sector-row">
       <span class="muted">所属板块:</span>
       <div class="sector-chips">${(q0.sectors&&q0.sectors.length)?q0.sectors.map(s=>{
@@ -1081,9 +1125,7 @@ async function viewStock(code){
   S.floatShares=qq.floatShares||0;   // 供 K线十字光标计算单根换手率
   document.getElementById("px").textContent=fmt(qq.price);document.getElementById("px").style.color=colOf(qq.change);
   document.getElementById("chg").textContent=`${sign(qq.change)} (${sign(qq.changePct)}%)`;document.getElementById("chg").style.color=colOf(qq.change);
-  document.getElementById("qrow").innerHTML=[["今开",fmt(qq.open)],["昨收",fmt(qq.prevClose)],["最高",fmt(qq.high)],["最低",fmt(qq.low)],
-    ["成交量",(qq.volume/1e4).toFixed(0)+"万"],["成交额",(qq.amount/1e8).toFixed(2)+"亿"],["换手",(qq.turnover||0)+"%"],
-    ["PE",fmt(qq.pe)],["PB",fmt(qq.pb)],["总市值",(qq.marketCap/1e8).toFixed(0)+"亿"]].map(([k,val])=>`<span class="k">${k}</span> <b>${val}</b>`).join(" · ");
+  document.getElementById("qrow").innerHTML=stockStatsHtml(qq);
   // 并行拉取各面板(个股/盘口/资讯/财报/分析/另类), 大幅降低等待
   const [ob,news,fin,an,alt]=await Promise.all([
     api("/api/orderbook",{code,market:S.market}),
@@ -1311,13 +1353,13 @@ async function viewAnalysis(code){const v=document.getElementById("view");
       <div class="card" style="margin-top:16px"><h3>📊 技术信号</h3>
         <div class="row"><span class="k">结论</span><b>${a.tech.summary} (${a.tech.score})</b></div>
         <div class="row"><span class="k">RSI</span><b>${a.tech.rsi}</b></div><div class="row"><span class="k">MACD柱</span><b>${a.tech.macd}</b></div>
-        <div class="note" style="margin-top:8px">${(a.tech.signals||[]).join("；")}</div></div>
+        <div class="note" style="margin-top:8px">${(a.tech.signals||[]).map(s=>String(window.jzT?jzT(String(s)):s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")).join((window.jzLang&&jzLang()==="en")?"; ":"；")}</div></div>
       <div class="card" style="margin-top:16px"><h3>💰 估值分位(valuation-analysis)</h3><div id="val"></div></div>
     </div></div>`;
   const val=await api("/api/valuation",{code,market:_marketOf(code)});
   if(val)document.getElementById("val").innerHTML=
-    `<div class="row"><span class="k">PE(TTM)</span><b>${fmt(val.pe)}</b><span class="muted">分位 ${val.pe_percentile}%</span></div>
-     <div class="row"><span class="k">PB</span><b>${fmt(val.pb)}</b><span class="muted">分位 ${val.pb_percentile}%</span></div>
+    `<div class="row"><span class="k">PE(TTM)</span><b>${fmt(val.pe)}</b><span class="muted">${(window.jzT?jzT("分位"):"分位")} ${val.pe_percentile!=null?val.pe_percentile+"%":"n/a"}</span></div>
+     <div class="row"><span class="k">PB</span><b>${fmt(val.pb)}</b><span class="muted">${(window.jzT?jzT("分位"):"分位")} ${val.pb_percentile!=null?val.pb_percentile+"%":"n/a"}</span></div>
      <div class="note">${val.note}</div>`;
 }
 

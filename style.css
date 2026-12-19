@@ -304,7 +304,9 @@ a.chip:hover{color:#eafcff}
 .th-row .nm{color:#dbe4ef;font-weight:600;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-row .nm:hover{color:#fff;text-decoration:underline}
 .th-row .chg{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-family:var(--mono)}
-.th-row .tg{text-align:right;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.th-row .tg{display:flex;justify-content:flex-end;gap:3px;font-size:11px;overflow:hidden;white-space:nowrap;color:var(--muted);min-width:0}
+/* 标签在固定窄列里可收缩省略, 不再溢出被硬裁成半个药丸 */
+.th-row .tg .tagmini{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
 
 /* 资讯/研报可点击 */
 a.news-item{display:block;text-decoration:none;color:var(--txt);cursor:pointer;transition:background .12s;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -626,3 +628,9 @@ nav#nav a.active .nav-ic{color:var(--gold-brand);text-shadow:0 0 10px rgba(227,1
 .accent-gold{color:var(--gold-brand)}
 /* 移动端：长副标题收起，避免顶栏横向溢出（桌面宽屏保留） */
 @media(max-width:720px){ .brand .sub{display:none} }
+
+/* 个股头部行情摘要: 每项 k+v 作为一个不拆行的单元, 自动换行且不留孤立分隔符 */
+.qrow{display:flex;flex-wrap:wrap;gap:5px 18px;align-items:baseline;padding:2px 0}
+.qrow .kv{white-space:nowrap;font-size:12.5px}
+.qrow .k{color:var(--muted);margin-right:2px}
+.qrow b{font-variant-numeric:tabular-nums;font-family:var(--mono)}

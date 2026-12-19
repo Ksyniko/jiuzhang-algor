@@ -97,12 +97,12 @@
     "涨跌幅:": "Change:",
     "涨跌": "Change",
     "今开": "Open",
-    "昨收": "Prev Close",
+    "昨收": "Prev",
     "最高": "High",
     "最低": "Low",
-    "成交量": "Volume",
-    "成交额": "Turnover",
-    "换手": "Turnover",
+    "成交量": "Vol",
+    "成交额": "Amt",
+    "换手": "Turn",
     "换手率": "Turnover",
     "总市值": "Mkt Cap",
     "流通市值": "Float Cap",
@@ -182,6 +182,7 @@
     "盘前": "Pre-market",
     "午间休市": "Midday break",
     "周末休市": "Weekend (closed)",
+    "休市·显示上一交易日": "Closed · prior session",
     "（盘中实时）": " (intraday live)",
     "盘中每 15 秒自动刷新真实数据": "Live data auto-refreshes every 15s during trading hours",
     "数据基准": "Data basis",
@@ -624,11 +625,11 @@
     [/^DIF\(([\d.]+)\) 上穿 DEA\(([\d.]+)\)，动能转多$/, "DIF($1) crossed above DEA($2) — momentum turns bullish"],
     [/^RSI=([\d.]+)<30，进入超卖区，短期或有反弹$/, "RSI=$1<30 — entering oversold zone; possible short-term rebound"],
     [/^RSI=([\d.]+)>70，进入超买区，追高需谨慎$/, "RSI=$1>70 — entering overbought zone; chase with caution"],
-    [/^成交量\s*([\d.,]+)万，约为30日均量\s*([\d.,]+)万的([\d.]+)倍，资金异动明显$/, "Volume $1万 ≈ $3× the 30-day average ($2万) — notable capital anomaly"],
+    [/^成交量\s*([\d.,]+)万，约为30日均量\s*([\d.,]+)万的([\d.]+)倍，资金异动明显$/, "Vol $1万 ≈ $3× the 30-day average ($2万) — notable capital anomaly"],
     [/^资金维度得分 ([\d.]+)\/100，主力资金\/机构情绪偏强$/, "Capital dimension score $1/100 — main/institutional flow strong"],
     [/^情绪维度得分 ([\d.]+)\/100，市场恐慌\/观望情绪较浓$/, "Sentiment dimension score $1/100 — market fear / wait-and-see sentiment prevalent"],
-    [/^成交量\s*([\d.,]+)万$/, function (m, n) { return "Volume " + numUnit(n + "万"); }],
-    [/^估算成交额\s*([\d.,]+)亿$/, function (m, n) { return "Est. turnover " + numUnit(n + "亿"); }],
+    [/^成交量\s*([\d.,]+)万$/, function (m, n) { return "Vol " + numUnit(n + "万"); }],
+    [/^估算成交额\s*([\d.,]+)亿$/, function (m, n) { return "Est. amt " + numUnit(n + "亿"); }],
     [/^涨跌\s*([+-]?[\d.]+%)$/, "Change $1"],
     [/^价\s*([\d.,]+)$/, "Price $1"],
     [/^主力\s*([+-]?[\d.,]+)万$/, function (m, n) { return "Main " + numUnit(n + "万"); }],
@@ -699,6 +700,33 @@
     "新西兰NZ50": "New Zealand NZ50",
     "巴基斯坦KSE100": "Pakistan KSE 100"
   };
+  /* 地图标签用英文短名（简写），避免 58 个指数标签在地图上挤成一团 */
+  var MAP_SHORT = {
+    "上证综指": "SSE", "深证成指": "SZSE", "创业板指": "ChiNext", "沪深300": "CSI 300",
+    "上证50": "SSE 50", "中证500": "CSI 500", "科创50": "STAR 50", "北证50": "BSE 50",
+    "恒生指数": "HSI", "恒生科技": "HSTECH",
+    "道琼斯": "Dow", "纳斯达克": "Nasdaq", "标普500": "S&P 500",
+    "巴西IBOVESPA": "IBOV", "加拿大S&P/TSX": "TSX", "墨西哥BOLSA": "BOLSA",
+    "阿根廷MERVAL": "MERVAL", "智利IPSA": "IPSA",
+    "英国富时100": "FTSE 100", "德国DAX30": "DAX", "法国CAC40": "CAC 40", "日经225": "Nikkei 225",
+    "欧洲斯托克50": "SX5E", "瑞士SMI": "SMI", "荷兰AEX": "AEX", "比利时BFX": "BFX",
+    "奥地利ATX": "ATX", "瑞典OMXSPI": "OMXSPI", "丹麦OMXC20": "OMXC 20", "芬兰OMX25": "OMX 25",
+    "挪威OBX": "OBX", "西班牙IBEX35": "IBEX 35", "意大利富时MIB": "FTSE MIB",
+    "希腊雅典ASE": "ASE", "葡萄牙PSI20": "PSI 20", "爱尔兰ISEQ": "ISEQ", "波兰WIG": "WIG",
+    "匈牙利BUX": "BUX", "捷克PX": "PX", "俄罗斯MOEX": "MOEX", "土耳其XU100": "XU100",
+    "韩国KOSPI": "KOSPI", "台湾加权": "TWII",
+    "印度孟买SENSEX": "SENSEX", "印尼雅加达综指": "JKSE", "泰国SET": "SET",
+    "越南胡志明": "VNINDEX", "新加坡海峡时报": "STI", "马来西亚KLCI": "KLCI",
+    "菲律宾PSEi": "PSEi", "以色列TA100": "TA-100", "沙特全指": "TASI",
+    "阿联酋阿布扎比": "ADI", "卡塔尔QE": "QE", "南非富时综指": "JSE", "埃及EGX30": "EGX 30",
+    "新西兰NZ50": "NZ50", "巴基斯坦KSE100": "KSE 100"
+  };
+  /* 地图标签文案：中文原样，英文用短名 + 涨跌幅（如 "HSI -1.63%"） */
+  window.jzMapLabel = function (name, tail) {
+    if (lang !== "en") return name + (tail ? " " + tail : "");
+    var s = MAP_SHORT[name] || DICT[name] || translateStr(name) || name;
+    return s + (tail ? " " + tail : "");
+  };
   Object.keys(INDEX_NAMES).forEach(function (k) { DICT[k] = INDEX_NAMES[k]; });
 
   /* ---------------- 子串替换（处理混拼长句） ---------------- */
@@ -731,11 +759,11 @@
     ["成分股 ", "Constituents "],
     ["只 · ", " · "],
     ["领涨: ", "Leader: "],
-    ["成交额 ", "Turnover "],
-    ["成交量 ", "Volume "],
-    ["估算成交额 ", "Est. turnover "],
-    ["换手 ", "Turnover "],
-    ["总市值 ", "Mkt cap "],
+    ["成交额 ", "Amt "],
+    ["成交量 ", "Vol "],
+    ["估算成交额 ", "Est. amt "],
+    ["换手 ", "Turn "],
+    ["总市值 ", "Mkt Cap "],
     ["委比>0 买方占优, <0 卖方占优。返回 ", "Order ratio >0 = buyers favored, <0 = sellers favored. Back to "],
     ["个股页", "stock page"],
     [" · 点击进入", " · click to open "]
@@ -1300,6 +1328,117 @@
     return m.split("、").map(function (t) { return DICT[t] || t; }).join(", ");
   }]);
 
+  /* ---- 第四批：版面修正 / 简写 / 行情详情页补漏 ---- */
+  (function () {
+    var add = {
+      /* 个股分析 / 火箭信号 / 估值 */
+      "继续回避": "Stay out",
+      "看涨介入": "Long entry",
+      "超卖抄底": "Dip buy",
+      "见顶回避": "Exit risk",
+      "综合投资建议": "Investment Summary",
+      "一致预期": "consensus",
+      "动态PE": "Fwd PE",
+      "前向PE/PEG = 腾讯实时价 × 同花顺一致预期EPS（无需东财）": "Forward PE/PEG = Tencent live price × Tonghuashun consensus EPS (no Eastmoney needed)",
+      /* 数据源类型说明（主页数据源状态 / 关于页） */
+      "行情/盘口/涨跌家数/资讯": "quotes / order book / advancers-decliners / news",
+      "7x24一手快讯": "7x24 live newswire",
+      "滚动新闻": "rolling news",
+      "财经快讯": "financial newswire",
+      "资金流/行情": "fund flows / quotes",
+      "行情/板块维度": "quotes / sector data",
+      "社媒情感(未装Playwright→模型)": "social sentiment (Playwright missing → model)",
+      "搜索热度(模型)": "search heat (model)",
+      "海外社媒(模型)": "overseas social (model)",
+      "相对估值 PE/PB 分位": "relative valuation PE/PB percentiles",
+      "五维+另类指数合成": "5-dimension + alt-index composite",
+      "同花顺题材热点/北向/资金流/龙虎榜/研报/公告/新浪财报/估值": "Tonghuashun themes / northbound / fund flows / dragon-tiger / research / filings / Sina financials / valuation",
+      "当日强势股+题材归因(零鉴权)": "strong stocks + theme attribution (no auth)",
+      "沪深股通实时净买入": "Stock Connect real-time net buying",
+      "沪深股通当日实时累计净买入(亿元); 若上游断供则显示最近可得值": "intraday cumulative Stock Connect net buying (CNY 100M); latest available value shown if the upstream feed is down",
+      "龙虎榜/研报/公告/资金流(限流兜底)": "dragon-tiger / research / filings / fund flows (rate-limit fallback)",
+      "利润表/资产负债表/现金流": "income statement / balance sheet / cash flow",
+      "自然语言查股价/资金/财报/板块(问财)": "natural-language stock / flow / financials / sector search (Wencai)",
+      "自然语言资讯检索(需API Key)": "natural-language news search (API key required)",
+      /* 题材 / 板块标签（报告摘要、题材热点卡） */
+      "半导体设备": "Semiconductor Equipment",
+      "人形机器人": "Humanoid Robots",
+      "海南自贸区": "Hainan Free Trade Zone",
+      "海南自贸港": "Hainan Free Trade Port",
+      "“羊”字辈": "\"Yang\" cohort",
+      "控股股东增持": "Major shareholder stake add",
+      "量子科技": "Quantum Tech",
+      "央企": "Central SOE",
+      "青岛国资": "Qingdao SASAC",
+      "铝型材": "Aluminum Profiles",
+      "小家电": "Small Appliances",
+      "LED封装": "LED Packaging",
+      "诉讼和解": "Litigation Settlement",
+      "氯碱化工": "Chlor-alkali Chemicals",
+      "拟购宝丰光伏": "Plan to buy Baofeng Solar",
+      "实控人拟变更": "Controller change planned",
+      "半导体激光器芯片": "Semiconductor Laser Chips",
+      "电商直销": "Direct E-commerce",
+      "回购": "Buyback",
+      "湿法清洗": "Wet Cleaning",
+      "在手订单": "Order Backlog",
+      "半导体存储": "Semiconductor Memory",
+      "高端存储布局": "High-end Memory Layout",
+      "出售环保资产": "Sells Environmental Assets",
+      "算力租赁": "Compute Leasing",
+      "过滤材料": "Filter Materials",
+      "股权转让": "Equity Transfer",
+      "增持计划": "Stake-increase Plan",
+      "面值退市保壳": "Par-value Delisting Defense",
+      "工程施工": "Engineering Construction",
+      "空间数智化": "Spatial Digitalization",
+      "北京国资": "Beijing SASAC",
+      "华为昇腾": "Huawei Ascend",
+      "存储设备集采": "Storage Equipment Procurement",
+      "算力服务": "Compute Services",
+      "网络安全": "Cybersecurity",
+      "寒潮": "Cold Wave",
+      "热电联产": "Cogeneration",
+      "大连国资": "Dalian SASAC",
+      "绿电": "Green Power",
+      "央企改革": "SOE Reform",
+      "水电": "Hydropower",
+      "锑银矿": "Antimony & Silver Mine",
+      "太空算力": "Space Computing",
+      "商业航天": "Commercial Space",
+      "特种防伪环保纸": "Anti-counterfeit Eco Paper",
+      /* 量化选股预设策略（quant.py PRESETS 名称 + 说明） */
+      "低估值价值": "Deep Value",
+      "动量突破": "Momentum Breakout",
+      "RSI 超卖反转": "RSI Reversal",
+      "均线多头趋势": "MA Uptrend",
+      "高股息防御": "Dividend Defense",
+      "双金叉": "Double Golden Cross",
+      "情绪共振": "Sentiment Resonance",
+      "低 PE/PB + 高 ROE，赚估值修复的钱": "Low PE/PB + high ROE — ride the valuation re-rating",
+      "中期强势 + 放量 + 站上均线": "Mid-term strength + volume surge + above MAs",
+      "RSI<30 买入，RSI>70 卖出": "Buy RSI<30, sell RSI>70",
+      "5>20>60 多头排列持有": "Hold while MA5>MA20>MA60",
+      "高股息 + 低估值，稳健收息": "High dividend + low valuation — steady income",
+      "MA5 金叉 MA20 且 RSI 走强": "MA5 crosses above MA20 with strengthening RSI",
+      "主力净流入 + 人气靠前 + 站上均线，资金与情绪共振": "Main inflow + top popularity + above MAs — capital and sentiment resonance"
+    };
+    Object.keys(add).forEach(function (k) {
+      if (!Object.prototype.hasOwnProperty.call(DICT, k)) DICT[k] = add[k];
+      SUB.push([k, DICT[k]]);
+    });
+    /* 词典里已有、但需要作为长句片段替换的词（带代码/前缀的标题等） */
+    [["资讯 / 舆情", "News / Sentiment"], ["（AI生成）", " (AI)"], ["展开/收起", "expand/collapse"]].forEach(function (p) { SUB.push(p); });
+    SUB.sort(function (a, b) { return b[0].length - a[0].length; });
+  })();
+  PATTERNS.push(
+    [/^([\d,]+)\s*手$/, "$1 lots"],
+    [/^([\d,]+)\s*lots$/, "$1 lots"],
+    [/^分位\s+([\d.]+)%$/, "Pctile $1%"],
+    [/^分位\s+undefined%$/, "Pctile n/a"],
+    [/^动态PE\s+([\d.]+)$/, "Fwd PE $1"]
+  );
+
   /* 翻译单段文本 */
   function lookupExact(core) {
     if (Object.prototype.hasOwnProperty.call(DICT, core)) return DICT[core];
@@ -1342,6 +1481,21 @@
         if (s.indexOf(k) >= 0) s = s.split(k).join(SUB[j][1]);
       }
       if (s !== t) return tPre + finish(s) + tPost;
+
+      /* 分隔符拼接长句（如 "CN · 实时报价 · "）: 逐段用词典翻译, 有任一段命中就重组 */
+      if (/[·｜]/.test(t)) {
+        var segs = t.split(/\s*[·｜]\s*/), changed = false;
+        var mapped = segs.map(function (p) {
+          if (!p) return p;
+          var e = lookupExact(p);
+          if (e !== undefined) { changed = true; return e; }
+          var q = p;
+          for (var z = 0; z < SUB.length; z++) if (q.indexOf(SUB[z][0]) >= 0) q = q.split(SUB[z][0]).join(SUB[z][1]);
+          if (q !== p) { changed = true; return q; }
+          return p;
+        });
+        if (changed) return tPre + finish(mapped.join(" · ")) + tPost;
+      }
     }
     var nu = numUnit(core);
     if (nu !== core) return lead + finish(nu) + trail;
