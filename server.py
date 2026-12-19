@@ -3712,7 +3712,14 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             pass
         except Exception:
-            try: self.send_response(404); self.end_headers()
+            try:
+                # 404 必须带 Content-Length: 0 并关闭连接: 否则 HTTP/1.1 客户端(浏览器/curl)
+                # 会一直等连接关闭直到 keep-alive 超时(约 30s), 缺失的静态资源会把首屏卡住。
+                self.send_response(404)
+                self.send_header("Content-Length", "0")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
             except Exception: pass
     def do_GET(self):
         # BaseHTTPRequestHandler 默认用 latin-1 解码 URL, 中文 Windows 浏览器可能按 GBK 发送中文,

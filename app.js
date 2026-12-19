@@ -363,7 +363,7 @@ function drawChart(cv,series,opt={}){
     return String(t).slice(0,10);};                                       // 日/周/月/年: 日期
   for(let i=0;i<series.length;i+=step){ctx.fillText(lbl(series[i].t),x(i),h-6);}
   // 分时图例
-  if(isTime){ctx.font="11px sans-serif";ctx.fillStyle=UP;ctx.fillText("— 价格",w-padR-50,padT+12);ctx.fillStyle=GOLD;ctx.fillText("- - 均价(VWAP)",w-padR-50,padT+26);}
+  if(isTime){ctx.font="11px sans-serif";ctx.fillStyle=UP;ctx.fillText(window.jzT?jzT("— 价格"):"— 价格",w-padR-50,padT+12);ctx.fillStyle=GOLD;ctx.fillText(window.jzT?jzT("- - 均价(VWAP)"):"- - 均价(VWAP)",w-padR-50,padT+26);}
 }
 
 /* ---------- 缩放/平移封装(所有K线通用) ---------- */
@@ -530,6 +530,7 @@ function computeAnnotations(series,dims){
     reason:`资金维度得分 ${dims.capital}/100，主力资金/机构情绪偏强`});
     if(dims.sentiment<=35)out.push({i:series.length-1,text:"情绪偏弱↓",color:DOWN,dir:1,
       reason:`情绪维度得分 ${dims.sentiment}/100，市场恐慌/观望情绪较浓`});}
+  if(window.jzT) return out.slice(0,5).map(o=>Object.assign({},o,{text:jzT(o.text),reason:jzT(o.reason)}));
   return out.slice(0,5);
 }
 
@@ -1098,7 +1099,7 @@ async function viewStock(code){
   if(rec)document.getElementById("rec").innerHTML=
     `<div style="font-size:22px;font-weight:700;color:${colOf(rec.score-50)}">${rec.verdict} <span class="muted" style="font-size:14px">(${rec.score}/100)</span></div>
      <div class="bar" style="margin:8px 0"><i style="width:${rec.score}%"></i></div>
-     <div class="note">${rec.reasons.map(r=>"• "+r).join("<br>")}</div>`;
+     <div class="note">${rec.reasons.map(r=>"• "+String(r).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")).join("<br>")}</div>`;
   if(alt){ renderAltGrid(document.getElementById("altStock"),alt.indices);
     const ts=document.getElementById("altTs"); if(ts&&alt.updatedAt) ts.textContent="更新时间: "+alt.updatedAt+" · 数据基准 "+(alt.dataAsOfLabel||""); }
   await renderChart(an);
@@ -1299,7 +1300,7 @@ async function viewAnalysis(code){const v=document.getElementById("view");
     <div class="card"><h3>🎯 ${a.quote.name}(${code}) 综合投资建议</h3>
       <div style="font-size:24px;font-weight:700;color:${colOf(a.recommend.score-50)}">${a.recommend.verdict} <span class="muted" style="font-size:15px">${a.recommend.score}/100</span></div>
       <div class="bar" style="margin:10px 0"><i style="width:${a.recommend.score}%"></i></div>
-      <div class="note">${a.recommend.reasons.map(r=>"• "+r).join("<br>")}</div>
+      <div class="note">${a.recommend.reasons.map(r=>"• "+String(r).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")).join("<br>")}</div>
       <h3 style="margin-top:16px">🧭 另类人群指数</h3>
       <div class="alt-grid">${a.indices.map(x=>`<div class="alt-card" onclick="location.hash='#/alt/${x.id}'"><div class="em">${x.emoji}</div>
         <div class="nm">${x.name}</div><div class="sc" style="color:${x.color}">${x.score}</div>

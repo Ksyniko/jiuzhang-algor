@@ -99,6 +99,24 @@ For full multi-device deployment, public access and FAQ, see **[部署教程.md]
 
 ---
 
+## 英文界面 | English UI
+
+界面自带英文层 `i18n.js`（默认中文，不改任何业务逻辑）：
+
+- 访问 `http://127.0.0.1:8000/?lang=en` 直接进入英文界面；
+- 或点击顶栏右上角的 **EN / 中文** 按钮随时切换，选择会记在 `localStorage["jz_lang"]`，下次打开保持上次的语言；
+- 覆盖范围：导航 / 顶栏 / 主页世界指数地图 / 市场情绪与另类指数 / 板块 / 个股页（K 线标注、盘口、技术面信号）/ 量化筛选与策略预设 / 宏观简报 / 问财 / 设置 / 关于·数据源 / 每日报告（含美股与全球指数中文名 → 英文）；
+- 数据层中文（A 股个股名、题材标签、实时新闻标题、研报等来自上游数据源的原文）保持中文，不做机器翻译、不伪造。
+
+The UI ships an English layer (`i18n.js`) that defaults to Chinese and leaves all business logic untouched:
+
+- Open `http://127.0.0.1:8000/?lang=en` to start in English;
+- Or click the **EN / 中文** button at the top-right of the header at any time — the choice is stored in `localStorage["jz_lang"]` and remembered on the next visit;
+- Covered: navigation, header, world index map, market sentiment & alt indices, sectors, stock page (chart annotations, order book, technical signals), quant screener & strategy presets, macro brief, AI Q&A, settings, about/sources, and the daily report (including Chinese → English names for global indices);
+- Data-layer Chinese (A-share stock names, theme tags, live news headlines and research reports from upstream providers) is left as-is — no machine translation, no fabricated data.
+
+---
+
 ## 数据来源与实时边界 | Data & Real-time Boundary
 
 - **真实数据 | Real data**：行情 / 盘口 / K线 / 指数 / 板块 / 成分股 / 涨跌家数 / 北向 = akshare（腾讯财经 / 同花顺 / 新浪 / 东方财富等）。
@@ -159,6 +177,7 @@ Issues and PRs are welcome. Before committing, make sure `git status` does **not
 terminal/
 ├── server.py            # 后端 HTTP 服务 + 多源数据整合 / backend & data hub
 ├── app.js / index.html / style.css   # 前端 SPA（暗色工业风）/ frontend SPA
+├── i18n.js              # 英文界面层（?lang=en 或顶栏 EN 按钮）/ English UI layer
 ├── launch.py            # 作者原电脑启动器 / author launcher
 ├── start.bat / start.sh # 其他电脑一键启动 / one-click launchers
 ├── requirements.txt     # Python 依赖 / dependencies
@@ -175,6 +194,7 @@ terminal/
 
 ## 更新日志 | Changelog
 
+- 2026-12-19 英文界面：新增 `i18n.js` 英文层（`?lang=en` 或顶栏 EN/中文 按钮切换，localStorage 记忆），覆盖导航、市场情绪与另类指数、板块、个股、量化筛选、宏观简报、每日报告、关于/数据源；修复缺失静态资源 404 未带 Content-Length 导致首屏被挂起约 30s 的问题。
 - 2026-07-30 品牌升级：终端视觉对齐「九章 · 多智能体量化投研平台」宣传页，引入宋体 × Cinzel 字体、玉金点缀。
 - 2026-07-30 性能优化：Google Fonts 非阻塞加载，首屏 `DOMContentLoaded` 从 ~2s 降至 ~50ms；启用 HTTP/1.1 keep-alive，降低并发请求延迟。
 
